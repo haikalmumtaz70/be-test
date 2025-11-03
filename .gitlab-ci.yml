@@ -1,0 +1,55 @@
+# .gitlab-ci.yml
+stages:
+  - lint
+  - build
+  - deploy
+
+variables:
+  PROJECT_ID: "ting-448602"
+  REGION: "asia-southeast1"
+  REPO: "horus-template-be"
+  IMAGE: "$REGION-docker.pkg.dev/$PROJECT_ID/$REPO/$REPO:$CI_COMMIT_SHORT_SHA"
+
+lint:
+  image: python:3.11-slim
+  stage: lint
+  before_script:
+    - pip install ruff
+  script:
+    - ruff check app
+    - ruff format --check app
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+build:
+  image: google/cloud-sdk:alpine
+  stage: build
+  before_script:
+    - gcloud auth activate-service-account --key-file "$SERVICE_ACCOUNT"
+    - gcloud config set project $PROJECT_ID
+  script:
+    - |
+      gcloud builds submit \
+        --config=cloudbuild.yaml \
+        --substitutions=SHORT_SHA=$CI_COMMIT_SHORT_SHA,_LOCATION=$REGION,_REPOSITORY=$REPO,_IMAGE=$REPO \
+        .
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+deploy:
+  image: google/cloud-sdk:alpine
+  stage: deploy
+  needs: [build]
+  before_script:
+    - gcloud auth activate-service-account --key-file "$SERVICE_ACCOUNT"
+  script:
+    - |
+      gcloud run deploy $REPO \
+        --image $IMAGE \
+        --region $REGION \
+        --platform managed \
+        --allow-unauthenticated \
+        --set-env-vars=ENV=production
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

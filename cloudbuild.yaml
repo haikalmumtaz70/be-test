@@ -1,0 +1,41 @@
+# cloudbuild.yaml
+steps:
+  # 1. Lint & format dengan ruff
+  - name: "python:3.11-slim"
+    id: "lint"
+    entrypoint: "bash"
+    args:
+      - "-c"
+      - |
+        pip install ruff
+        ruff check --output-format=github app
+        ruff format --check app
+
+  # 2. Build image & push ke Artifact Registry
+  - name: "gcr.io/cloud-builders/docker"
+    id: "build"
+    args:
+      [
+        "build",
+        "-t",
+        "${_LOCATION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_IMAGE}:${SHORT_SHA}",
+        ".",
+      ]
+
+  # 3. Push image
+  - name: "gcr.io/cloud-builders/docker"
+    id: "push"
+    args:
+      [
+        "push",
+        "${_LOCATION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_IMAGE}:${SHORT_SHA}",
+      ]
+
+# Daftar image yang akan disimpan di Artifact Registry
+images:
+  - "${_LOCATION}-docker.pkg.dev/${PROJECT_ID}/${_REPOSITORY}/${_IMAGE}:${SHORT_SHA}"
+
+substitutions:
+  _LOCATION: asia-southeast1
+  _REPOSITORY: horus-template-be
+  _IMAGE: horus-template-be

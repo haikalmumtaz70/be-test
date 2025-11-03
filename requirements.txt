@@ -1,0 +1,41 @@
+# --- Core ---
+Flask==2.3.3
+python-dotenv==0.19.0
+gunicorn==21.2.0
+gevent==25.5.1
+psycogreen==1.0.2          # legacy fallback (psycopg2)
+
+# --- Database (psycopg3 + pool) ---
+psycopg[binary,pool]==3.1.18   # sync + async
+SQLAlchemy==2.0.30
+alembic==1.14.1
+Flask-SQLAlchemy==3.1.1
+Flask-Migrate==4.1.0
+
+# --- Validation / Schema ---
+pydantic==2.11.3
+pydantic[email]
+
+# --- Security ---
+PyJWT==2.8.0
+
+# --- HTTP / CORS ---
+flask-cors==5.0.0
+grequests==0.7.0
+
+# --- Google Cloud ---
+google-cloud-pubsub==2.27.3
+google-cloud-secret-manager==2.23.1
+google-cloud-storage==3.1.0
+google-cloud-bigquery==3.30.0
+
+# --- Task / Cache ---
+redis==5.2.1
+hiredis==3.2.1
+APScheduler==3.10.1
+
+# --- Utility ---
+tenacity==9.1.2
+Pillow==10.2.0
+orjson==3.11.1
+typing_extensions==4.14.1

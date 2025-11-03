@@ -1,0 +1,35 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+.ruff_cache
+.mypy_cache
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+# !.vscode/extensions.json
+# !.vscode/settings.json
+# !.vscode/snippets/python.json
+# .vscode/*
+
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+__pycache__
+
+venv
+.env
+app/helpers/ting-448602-6a1a6dad3385.json
