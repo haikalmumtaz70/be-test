@@ -30,8 +30,6 @@ class TaxFilterSchema(BaseModel):
 
 
 class TaxCreateSchema(BaseModel):
-    business_id: UUID
-    ting_id: UUID
     tax_name: str = Field(..., min_length=3, max_length=255)
     tax_percentage: float = Field(..., ge=0.01, le=100.0)
     is_active: bool = Field(True)

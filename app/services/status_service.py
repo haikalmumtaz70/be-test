@@ -34,7 +34,7 @@ class StatusService:
             )
             
             response_data = {
-                "channel": status,
+                "status": status,
                 "pagination": {
                     "page": page,
                     "per_page": per_page,

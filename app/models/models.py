@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Boolean, Float, Integer, Text, Enum, JSON
+from sqlalchemy import Column, String, Boolean, Float, Integer, Text, Enum, JSON, DECIMAL
 import enum
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.dialects.postgresql import UUID, JSONB
@@ -89,7 +89,7 @@ class Tax(Base, TimestampMixin):
     business_id = Column(UUID(as_uuid=True), nullable=False)
     ting_id = Column(UUID(as_uuid=True), nullable=False)
     tax_name = Column(String(255), nullable=False)
-    tax_percentage = Column(Float, nullable=False)
+    tax_percentage = Column(DECIMAL(10, 2), nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
     
     def __repr__(self):
