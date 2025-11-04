@@ -20,9 +20,13 @@ from flask import Flask
 
 # from app.modules.auth import auth_bp
 # from app.modules.product import product_bp
-from app.core import Config, init_extensions
+from app.core import Config, init_extensions, db, migrate
 from app.helpers import json_logger
 from app.middleware.error_handler import register_error_handlers
+from app.routes import register_routes
+# from app.models.models import db_sqlalchemy
+
+
 
 
 def create_app() -> Flask:
@@ -47,8 +51,10 @@ def create_app() -> Flask:
     # Initialize extensions & error handler
     init_extensions(app)
     register_error_handlers(app)
-
+    
+    
     # Register blueprints
+    register_routes(app)
     # app.register_blueprint(auth_bp)
     # app.register_blueprint(product_bp)
 

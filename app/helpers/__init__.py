@@ -18,7 +18,7 @@ Cara Penggunaan:
     )
 """
 
-from .jwt_helpers import JWTHelper
+from .jwt_helpers import JWTManager
 from .logger_helpers import json_logger
 from .mapper_helpers import MapperError, record_to_dto
 from .query_params_helpers import (

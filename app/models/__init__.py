@@ -18,11 +18,17 @@ import importlib
 
 from .base import Base, TimestampMixin
 
-importlib.import_module("app.modules.auth.models")
-importlib.import_module("app.modules.product.models")
+
+importlib.import_module("app.models.models")
 
 
 __all__ = [
     "Base",
     "TimestampMixin",
+    'PaymentChannel',
+    'SellingItem',
+    'Status',
+    'Tax',
+    'WarehouseSetting',
+    
 ]

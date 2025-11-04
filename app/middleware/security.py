@@ -32,6 +32,7 @@ import jwt
 from app.helpers.logger_helpers import json_logger
 from app.helpers.response_helpers import BaseResponse
 from flask import Response, current_app, g, request
+from app.helpers.jwt_helpers import JWTTokenManager
 
 
 # ---------- Private Helpers ----------
@@ -41,12 +42,12 @@ def _extract_token() -> str | None:
     return auth.split(" ", 1)[1] if auth.startswith("Bearer ") else None
 
 
-def _validate_token(token: str) -> int:
+def _validate_token(token: str) -> dict:
     """
     Memvalidasi JWT access-token.
 
     Returns:
-        user_id (int) jika valid.
+        payload dict jika valid.
 
     Raises:
         ValueError bila token invalid / expired.
@@ -62,7 +63,7 @@ def _validate_token(token: str) -> int:
         )
         if payload.get("type") != "access":
             raise ValueError("Token type mismatch")
-        return int(payload["sub"])
+        return payload
     except jwt.ExpiredSignatureError:
         raise ValueError("Token has expired")
     except jwt.InvalidTokenError as e:
@@ -121,27 +122,53 @@ def secure(require_auth: bool = True):
                 )
                 return BaseResponse.fail("Payload too large", 413)
 
-            # --- validasi JWT ---
+            # --- init g ---
             g.user_id = None
+            g.business_id = None
+            g.ting_id = request.headers.get("X-Ting-ID")
             g.access_token = None
+
+            # --- validasi JWT ---
             if require_auth:
-                token = _extract_token()
-                if not token:
-                    json_logger.warning("Missing authentication token")
+                auth_header = request.headers.get("Authorization", "")
+                if not auth_header.startswith("Bearer "):
+                    json_logger.warning("Missing or invalid Authorization header")
                     return BaseResponse.fail("Missing token", 401)
+
+                token = auth_header.split(" ", 1)[1]
+                g.access_token = token
+
                 try:
-                    g.user_id = _validate_token(token)
-                    g.access_token = token
+                    payload = JWTTokenManager.decode_token(token, verify_type="access")
+                    g.user_id = payload.get("sub")
+
+                    # Ambil business_id dari extra / metadata
+                    business_id = payload.get("business_id")
+                    if not business_id:
+                        # jika business_id tidak ada, coba dari metadata dict
+                        metadata = payload.get("metadata", {})
+                        if metadata:
+                            business_id = next(iter(metadata.keys()))
+                    g.business_id = business_id
+
                 except ValueError as e:
-                    json_logger.warning(
-                        "Authentication failed", extra={"error": str(e)}
-                    )
+                    json_logger.warning("Authentication failed", extra={"error": str(e)})
                     return BaseResponse.fail(str(e), 401)
 
             # --- jalankan handler ---
             result = f(*args, **kwargs)
-            response, status = _normalize_response(result)
-            _inject_security_headers(response)
+            response, status = result if isinstance(result, tuple) else (result, result.status_code)
+
+            # --- inject security headers ---
+            response.headers.update(
+                {
+                    "X-Content-Type-Options": "nosniff",
+                    "X-Frame-Options": "DENY",
+                    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+                    "X-Request-ID": g.request_id,
+                }
+            )
+
             return response, status
 
         return wrapper

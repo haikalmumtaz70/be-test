@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 
 from dotenv import load_dotenv
+from datetime import timedelta
 
 load_dotenv()
 
@@ -53,6 +54,10 @@ class Config:
     AUDIENCE = os.getenv("AUDIENCE", "flask-api")
     REFRESH_COOKIE_NAME = os.getenv("REFRESH_COOKIE_NAME", "refresh_token")
     REFRESH_COOKIE_DAYS = int(os.getenv("REFRESH_COOKIE_DAYS", "7"))
+    
+    JWT_SECRET_KEY = SECRET_KEY  # wajib
+    JWT_ACCESS_TOKEN_EXPIRES = ACCESS_EXP_MIN * 60  # detik
+    JWT_REFRESH_TOKEN_EXPIRES = REFRESH_EXP_DAYS * 24 * 60 * 60  # detik
 
     # App security
     MAX_CONTENT_MB = int(os.getenv("MAX_CONTENT_MB", "1"))
