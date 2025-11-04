@@ -8,7 +8,7 @@ from app.middleware.security import secure
 from pydantic import ValidationError
 from app.middleware.error_handler import NotFoundError
 from app.helpers.logger_helpers import json_logger
-from app.schemas.payment_channel_schema import PaymentChannelCreateSchema, PaymentChannelFilterSchema, PaymentChannelUpdateSchema
+from app.schemas.payment_channel_schema import PaymentChannelCreateSchemaGeneral, PaymentChannelCreateSchemaGateway, PaymentChannelFilterSchema, PaymentChannelUpdateSchema
 
 channel_bp = Blueprint('channel_bp', __name__)
 
@@ -33,10 +33,10 @@ def get_payment_channel():
           error_details = None
       )
 
-@channel_bp.route('/setting-payment-channel', methods=['POST'])
+@channel_bp.route('/setting-payment-channel/gateway', methods=['POST'])
 # @secure()
 @jwt_required()
-def create_payment_channel():
+def create_payment_channel_gateway():
     try:
       payload = request.get_json()
       if not payload:
@@ -46,7 +46,37 @@ def create_payment_channel():
           error_details=None
         )
         
-      validated_payload = PaymentChannelCreateSchema(**payload)
+      validated_payload = PaymentChannelCreateSchemaGateway(**payload)
+      
+      new_data, error = PaymentChannelService.create_payment_channel_data(validated_payload.model_dump())
+      
+      if error:
+        return error
+      
+      return BaseResponse.success(data=new_data, message="channel created successfully", code=HTTPStatus.CREATED)
+    
+    except NotFoundError as e:
+      json_logger.error(f"Error fetching Payment Channel for business_id: {g.busines_id}, ting_id: {g.ting_id}", exc_info=True)
+      return None, BaseResponse.error(
+          code = HTTPStatus.INTERNAL_SERVER_ERROR,
+          message = "Error fetching Payment Channel",
+          error_details = None
+      )
+      
+@channel_bp.route('/setting-payment-channel/general', methods=['POST'])
+# @secure()
+@jwt_required()
+def create_payment_channel_general():
+    try:
+      payload = request.get_json()
+      if not payload:
+        return BaseResponse.error(
+          code=HTTPStatus.BAD_REQUEST,
+          message="Missing JSON payload",
+          error_details=None
+        )
+        
+      validated_payload = PaymentChannelCreateSchemaGeneral(**payload)
       
       new_data, error = PaymentChannelService.create_payment_channel_data(validated_payload.model_dump())
       

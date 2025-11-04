@@ -36,12 +36,22 @@ class PaymentChannelFilterSchema(BaseModel):
         return v
 
 
-class PaymentChannelCreateSchema(BaseModel):
+class PaymentChannelCreateSchemaGeneral(BaseModel):
     channel_name: str = Field(..., min_length=3, max_length=255)
     is_cash: bool = Field(default=False)
     is_payment_gateway: bool = Field(default=False)
     key: Optional[Dict[str, Any]] = Field(default_factory=dict)
     payment_method: Optional[Dict[str, Any]] = Field(default_factory=dict)
+    notes: Optional[str] = None
+    image: Optional[str] = None
+    is_active: bool = Field(True)
+    
+class PaymentChannelCreateSchemaGateway(BaseModel):
+    channel_name: str = Field(..., min_length=3, max_length=255)
+    is_cash: bool = Field(default=False)
+    is_payment_gateway: bool = Field(default=False)
+    key: Dict[str, Any] = Field(...)
+    payment_method: Dict[str, Any] = Field(...)
     notes: Optional[str] = None
     image: Optional[str] = None
     is_active: bool = Field(True)
