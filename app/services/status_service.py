@@ -187,5 +187,36 @@ class StatusService:
                 message="Error create Status",
                 error_details=None
             )
+            
+    @staticmethod
+    def delete_status_data(status_id: str) -> Tuple[Optional[Dict], Optional[Dict]]:
+        try:
+            with postgres_driver_sync.transaction() as conn:
+                status_by_id = StatusRepository.get_by_id(status_id, conn=conn)
+            
+            if not status_by_id:
+                return None, BaseResponse.error(message="Status not found")
+            
+            with postgres_driver_sync.transaction() as conn:
+                StatusRepository.delete_status(status_id, conn=conn)
+            
+            json_logger.info(f"STatus updated successfully for status_id: {status_id}, business_id: {g.business_id}, ting_id: {g.ting_id}")
+
+            response_status = {
+                "message": "Delete Status Success",
+                "status_id": status_id
+            }
+            
+            return response_status, None
+        except NotFoundError:
+            json_logger.error(
+                f"Error create Status for business_id: {g.business_id}, ting_id: {g.ting_id}",
+                exc_info=True
+            )
+            return None, BaseResponse.error(
+                code=HTTPStatus.INTERNAL_SERVER_ERROR,
+                message="Error create Status",
+                error_details=None
+            )
          
     

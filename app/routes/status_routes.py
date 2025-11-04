@@ -79,7 +79,7 @@ def update_status(status_id):
         
         if error:
             return error
-        # Jika update_data None → data tidak ditemukan
+        
         if not update_data:
             return BaseResponse.error(
                 code=HTTPStatus.NOT_FOUND,
@@ -92,6 +92,38 @@ def update_status(status_id):
             code=HTTPStatus.OK
         )
     
+    except NotFoundError as e:
+        json_logger.error(f"Error fetching Payment Channel for business_id: {g.busines_id}, ting_id: {g.ting_id}", exc_info=True)
+        return None, BaseResponse.error(
+            code = HTTPStatus.INTERNAL_SERVER_ERROR,
+            message = "Error fetching Payment Channel",
+            error_details = None
+        )
+        
+@status_bp.route('/setting-status/<uuid:status_id>', methods=['DELETE'])
+@jwt_required()
+def delete_status(status_id):
+    try:
+        
+        if not status_id:
+            return None, BaseResponse.error(message="status_id is not required")
+        
+        update_data, error = StatusService.delete_status_data(str(status_id))
+        
+        if error:
+            return error
+        
+        if not update_data:
+            return BaseResponse.error(
+                code=HTTPStatus.NOT_FOUND,
+                message="Status not found or not updated"
+            )
+
+        return BaseResponse.success(
+            data=update_data, 
+            message="Status updated successfully", 
+            code=HTTPStatus.OK
+        )
     except NotFoundError as e:
         json_logger.error(f"Error fetching Payment Channel for business_id: {g.busines_id}, ting_id: {g.ting_id}", exc_info=True)
         return None, BaseResponse.error(
