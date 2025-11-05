@@ -8,7 +8,7 @@ from app.middleware.security import secure
 from pydantic import ValidationError
 from app.middleware.error_handler import NotFoundError
 from app.helpers.logger_helpers import json_logger
-from app.schemas.payment_channel_schema import PaymentChannelCreateSchemaGeneral, PaymentChannelCreateSchemaGateway, PaymentChannelFilterSchema, PaymentChannelUpdateSchema
+from app.schemas.payment_channel_schema import PaymentChannelCreateSchemaGeneral, PaymentChannelCreateSchemaGateway, PaymentChannelFilterSchema, PaymentChannelUpdateSchemaGeneral, PaymentChannelUpdateSchemaGateway, PaymentChannelUpdateSchemaStatus
 
 channel_bp = Blueprint('channel_bp', __name__)
 
@@ -93,10 +93,10 @@ def create_payment_channel_general():
           error_details = None
       )
       
-@channel_bp.route('/setting-payment-channel/<uuid:channel_id>', methods=['PATCH'])
+@channel_bp.route('/setting-payment-channel/<uuid:channel_id>/general', methods=['PATCH'])
 # @secure()
 @jwt_required()
-def update_payment_channel(channel_id):
+def update_payment_channel_general(channel_id):
     try:
       payload = request.get_json()
       
@@ -107,7 +107,69 @@ def update_payment_channel(channel_id):
           error_details=None
         )
       
-      validated_payload = PaymentChannelUpdateSchema(**payload)
+      validated_payload = PaymentChannelUpdateSchemaGeneral(**payload)
+      
+      update_data, error = PaymentChannelService.update_payment_channel_data(str(channel_id), validated_payload.model_dump())
+      
+      if error:
+        return error
+      
+      return BaseResponse.success(data=update_data, message="channel Update successfully", code=HTTPStatus.CREATED)
+    
+    except NotFoundError as e:
+      json_logger.error(f"Error fetching Payment Channel for business_id: {g.busines_id}, ting_id: {g.ting_id}", exc_info=True)
+      return None, BaseResponse.error(
+          code = HTTPStatus.INTERNAL_SERVER_ERROR,
+          message = "Error fetching Payment Channel",
+          error_details = None
+      )
+      
+@channel_bp.route('/setting-payment-channel/<uuid:channel_id>/gateway', methods=['PATCH'])
+# @secure()
+@jwt_required()
+def update_payment_channel_gatway(channel_id):
+    try:
+      payload = request.get_json()
+      
+      if not channel_id and not payload:
+        return BaseResponse.error(
+          code=HTTPStatus.BAD_REQUEST,
+          message="Missing channel_id or JSON payload",
+          error_details=None
+        )
+      
+      validated_payload = PaymentChannelUpdateSchemaGateway(**payload)
+      
+      update_data, error = PaymentChannelService.update_payment_channel_data(str(channel_id), validated_payload.model_dump())
+      
+      if error:
+        return error
+      
+      return BaseResponse.success(data=update_data, message="channel Update successfully", code=HTTPStatus.CREATED)
+    
+    except NotFoundError as e:
+      json_logger.error(f"Error fetching Payment Channel for business_id: {g.busines_id}, ting_id: {g.ting_id}", exc_info=True)
+      return None, BaseResponse.error(
+          code = HTTPStatus.INTERNAL_SERVER_ERROR,
+          message = "Error fetching Payment Channel",
+          error_details = None
+      )
+      
+@channel_bp.route('/setting-payment-channel/<uuid:channel_id>/update-status', methods=['PATCH'])
+# @secure()
+@jwt_required()
+def update_payment_channel_status(channel_id):
+    try:
+      payload = request.get_json()
+      
+      if not channel_id and not payload:
+        return BaseResponse.error(
+          code=HTTPStatus.BAD_REQUEST,
+          message="Missing channel_id or JSON payload",
+          error_details=None
+        )
+      
+      validated_payload = PaymentChannelUpdateSchemaStatus(**payload)
       
       update_data, error = PaymentChannelService.update_payment_channel_data(str(channel_id), validated_payload.model_dump())
       
