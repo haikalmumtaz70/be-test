@@ -44,7 +44,7 @@ class SellingItem(Base, TimestampMixin):
     item_id = Column(UUID(as_uuid=True), nullable=False)
     item_name = Column(String(255), nullable=False)
     unit = Column(String(255), nullable=False)
-    selling_price = Column(Float, nullable=False)
+    selling_price = Column(DECIMAL(15, 2), nullable=False)
     
     def __repr__(self):
         return f"<Discount {self.selling_item_id})>"

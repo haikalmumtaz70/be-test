@@ -1,29 +1,27 @@
-from pydantic import BaseModel, Field, field_validator, model_validator
-from typing import Optional, Dict, Any
-from datetime import datetime
+from pydantic import BaseModel, Field, field_validator
+from typing import Optional, Dict, Any, List
 from uuid import UUID
+from decimal import Decimal
 
-#
-# =======================================================================
-# SCHEMAS UNTUK PAYMENT CHANNEL
-# =======================================================================
-#
 
-class PaymentChannelFilterSchema(BaseModel):
+# =======================================================================
+# SCHEMAS UNTUK SELLING ITEM
+# =======================================================================
+
+class SellingItemFilterSchema(BaseModel):
     """
-    Schema untuk memvalidasi query filter GET /payment-channels
+    Schema untuk memvalidasi query filter GET /selling-items
     """
     page: Optional[int] = Field(1, ge=1)
     per_page: Optional[int] = Field(10, ge=1, le=100)
-    search: Optional[str] = Field(None, description="Kata kunci pencarian untuk nama channel")
+    search: Optional[str] = Field(None, description="Kata kunci pencarian item_name")
     sort_by: Optional[str] = Field("created_at")
     sort_order: Optional[str] = Field("desc")
-    is_active: Optional[bool] = Field(None)
 
     @field_validator('sort_by')
     @classmethod
     def validate_sort_by(cls, v):
-        allowed = ['channel_name', 'is_cash', 'is_payment_gateway', 'created_at']
+        allowed = ['item_name', 'unit', 'selling_price', 'created_at']
         if v is not None and v not in allowed:
             raise ValueError(f'sort_by harus salah satu dari: {", ".join(allowed)}')
         return v
@@ -32,33 +30,44 @@ class PaymentChannelFilterSchema(BaseModel):
     @classmethod
     def validate_sort_order(cls, v):
         if v is not None and v not in ['asc', 'desc']:
-            raise ValueError('sort_order must be "asc" or "desc"')
+            raise ValueError('sort_order harus "asc" atau "desc"')
         return v
 
 
-class PaymentChannelCreateSchema(BaseModel):
-    business_id: UUID
-    ting_id: UUID
-    channel_name: str = Field(..., min_length=3, max_length=255)
-    is_cash: bool = Field(default=False)
-    is_payment_gateway: bool = Field(default=False)
-    key: Optional[Dict[str, Any]] = Field(default_factory=dict)
-    payment_method: Optional[Dict[str, Any]] = Field(default_factory=dict)
-    notes: Optional[str] = None
-    image: Optional[str] = None
-    is_active: bool = Field(True)
-
-
-class PaymentChannelUpdateSchema(BaseModel):
+class SellingItemCreateSchema(BaseModel):
     """
-    Schema untuk memvalidasi body payload PUT /payment-channels/{id}
+    Schema untuk memvalidasi body payload POST /selling-items
+    """
+    item_name: str = Field(..., min_length=3, max_length=255, description="Nama item yang dijual")
+    sku_code: Optional[str] = Field(None, min_length=1, max_length=100, description="Kode unik SKU")
+    unit: str = Field(..., min_length=1, max_length=255, description="Satuan penjualan")
+    barcode_number: Optional[str] = Field(None, description="Nomor barcode jika ada")
+    description: Optional[str] = Field(None, description="deskripsi jika ada")
+    photo: Optional[str] = Field(None, description="URL foto item")
+    custom: Optional[Dict[str, Any]] = Field(default_factory=dict, description="Custom field tambahan")
+    selling_price: Decimal = Field(..., description="Harga jual item (gunakan format desimal, bukan float)")
+    tags: Optional[List[str]] = Field(default_factory=list) 
+
+    @field_validator('selling_price')
+    @classmethod
+    def validate_price(cls, v):
+        if v < 0:
+            raise ValueError("selling_price tidak boleh negatif")
+        return v
+
+
+class SellingItemUpdateSchema(BaseModel):
+    """
+    Schema untuk memvalidasi body payload PUT/PATCH /selling-items/{id}
     Semua field opsional.
     """
-    channel_name: Optional[str] = Field(None, min_length=3, max_length=255)
-    is_cash: Optional[bool] = None
-    is_payment_gateway: Optional[bool] = None
-    key: Optional[Dict[str, Any]] = None
-    payment_method: Optional[Dict[str, Any]] = None
-    notes: Optional[str] = None
-    image: Optional[str] = None
-    is_active: Optional[bool] = None
+    item_name: Optional[str] = Field(None, min_length=3, max_length=255)
+    unit: Optional[str] = Field(None, min_length=1, max_length=255)
+    selling_price: Optional[Decimal] = Field(None, description="Harga jual item (desimal)")
+
+    @field_validator('selling_price')
+    @classmethod
+    def validate_price(cls, v):
+        if v is not None and v < 0:
+            raise ValueError("selling_price tidak boleh negatif")
+        return v

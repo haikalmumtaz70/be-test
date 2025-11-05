@@ -65,6 +65,12 @@ class Config:
 
     # Server
     PORT = int(os.getenv("PORT", "5001"))
+    
+    BASE_URL_MASTER = os.environ.get("BASE_URL_MASTER")
+    
+    INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY")  # 32+ karakter random
+    EXTERNAL_API_KEY = os.getenv("EXTERNAL_API_KEY")  # 32+ karakter random
+    SIGNATURE_SECRET = os.getenv("SIGNATURE_SECRET") 
 
 
 class DevelopmentConfig(Config):
