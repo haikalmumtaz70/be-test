@@ -243,3 +243,76 @@ class SellingItemService:
                 message="Failed to create Selling Item (rollback executed)",
                 error_details=str(e),
             )
+            
+    @staticmethod
+    def update_selling_item_data(selling_item_id, payload: dict) -> Tuple[Optional[Dict], Optional[Dict]] :
+        master_update = False
+        selling_item_update = False
+        
+        try:
+            old_selling_item = SellingItemRepository.get_by_id(selling_item_id, g.business_id, g.ting_id)
+            if not old_selling_item:
+                return None, BaseResponse.error(message="Selling item not found")
+            
+            item_id = str(old_selling_item.get('item_id'))
+            print("ITEM_ID", item_id)
+            old_master_item = MasterServiceClient.get_item_data_by_id(item_id)
+            if not old_master_item:
+                return None, BaseResponse.error(message="Item not found in Master Service")
+            
+            master_payload = {
+                "item_name": payload.get("item_name", old_master_item.get('item_name')),
+                "sku_code": payload.get("sku_code", old_master_item.get('sku_code')),
+                "unit": payload.get("unit", old_master_item.get('unit')),
+                "description": payload.get("description", old_master_item.get('description')),
+                "barcode_number": payload.get("barcode_number", old_master_item.get('barcode_number')),
+                "photo_url": payload.get("photo_url", old_master_item.get('photo_url')),
+                "tags": payload.get("tags", old_master_item.get('tags')),
+                "custom": payload.get("custom", old_master_item.get('custom')),
+            }
+            
+            post_master = MasterServiceClient.update_data_item(item_id, master_payload)
+            if not post_master :
+                return None, BaseResponse.error(message="Failed to update item in Master Service")
+            
+            master_update = True
+            
+            with postgres_driver_sync.transaction() as conn:
+                updated_data = {
+                    "item_name": payload.get("item_name", old_selling_item["item_name"]),
+                    "unit": payload.get("unit", old_selling_item["unit"]),
+                    "selling_price": Decimal(
+                        payload.get("selling_price", old_selling_item["selling_price"])
+                    ),
+                }
+                
+                updated_item = SellingItemRepository.update_item(selling_item_id, updated_data, g.business_id, g.ting_id, conn=conn)
+                selling_item_update = True
+                
+                json_logger.info(f"Successfully updated Selling Item {item_id} for business_id: {g.business_id}")
+                
+                response = {
+                    "item_name": updated_item["item_name"],
+                    "unit": updated_item["unit"],
+                    "selling_price": float(updated_item["selling_price"]),
+                }
+                return response, None
+            
+        except NotFoundError as e:
+            json_logger.error(f"Error in update SellingItemSaga: {str(e)}", exc_info=True)
+
+            # 🧩 COMPENSATING ACTIONS
+            if selling_item_update:
+                with postgres_driver_sync.transaction() as conn:
+                    SellingItemRepository.update_item(item_id, old_selling_item, conn=conn)
+                json_logger.warning(f"Rollback DB: reverted SellingItem {item_id} to old data")
+
+            if master_update:
+                MasterServiceClient.update_data_item(item_id, old_master_item)
+                json_logger.warning(f"Rollback MasterService: reverted item {item_id} to old data")
+
+            return None, BaseResponse.error(
+                code=HTTPStatus.INTERNAL_SERVER_ERROR,
+                message="Failed to update Selling Item (rollback executed)",
+                error_details=str(e),
+            )

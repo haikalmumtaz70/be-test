@@ -108,14 +108,18 @@ class SellingItemRepository:
         return None
 
     @staticmethod
-    def update_item(selling_item_id: str, data: dict, conn=None):
+    def update_item(selling_item_id: str, data: dict, business_id: str, ting_id: str, conn=None):
         sql = f"""
         UPDATE {SellingItem.__tablename__}
-        SET item_name = %s,
+        SET 
+            item_name = %s,
             unit = %s,
             selling_price = %s,
             updated_at = NOW()
-        WHERE selling_item_id = %s
+        WHERE 
+            selling_item_id = %s
+            AND business_id = %s
+            AND ting_id = %s
         RETURNING *
         """
         params = [
@@ -123,8 +127,11 @@ class SellingItemRepository:
             data["unit"],
             data["selling_price"],
             selling_item_id,
+            business_id,
+            ting_id,
         ]
         return postgres_driver_sync.execute_returning(sql, params, conn=conn)
+
 
     @staticmethod
     def delete_item(selling_item_id: str, conn=None):

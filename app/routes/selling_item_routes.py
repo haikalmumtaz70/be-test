@@ -81,3 +81,30 @@ def create_selling_item():
           message = "Error fetching selling item",
           error_details = None
       )
+      
+@selling_bp.route('/setting-selling-item/<uuid:selling_item_id>', methods=['PATCH'])
+@jwt_required()
+def update_selling_item(selling_item_id):
+    try:
+        payload = request.get_json()
+        if not payload:
+            return BaseResponse.error(
+            code=HTTPStatus.BAD_REQUEST,
+            message="Missing JSON payload",
+            error_details=None
+            )
+        
+        new_data, error = SellingItemService.update_selling_item_data(selling_item_id, payload)
+        
+        if error:
+            return error
+        
+        return BaseResponse.success(data=new_data, message="Selling item created successfully", code=HTTPStatus.CREATED)
+    
+    except NotFoundError as e:
+      json_logger.error(f"Error fetching selling item for business_id: {g.busines_id}, ting_id: {g.ting_id}", exc_info=True)
+      return None, BaseResponse.error(
+          code = HTTPStatus.INTERNAL_SERVER_ERROR,
+          message = "Error fetching selling item",
+          error_details = None
+      )
