@@ -12,6 +12,7 @@ from __future__ import annotations
 import os
 
 from dotenv import load_dotenv
+from datetime import timedelta
 
 load_dotenv()
 
@@ -47,12 +48,16 @@ class Config:
 
     # JWT & security
     ALGORITHM = os.getenv("ALGORITHM", "HS256")
-    ACCESS_EXP_MIN = int(os.getenv("ACCESS_EXP_MIN", "15"))
-    REFRESH_EXP_DAYS = int(os.getenv("REFRESH_EXP_DAYS", "7"))
+    ACCESS_EXP_MIN = int(os.getenv("JWT_ACCESS_TOKEN_EXPIRES", "15"))
+    REFRESH_EXP_DAYS = int(os.getenv("JWT_REFRESH_TOKEN_EXPIRES", "30"))
     ISSUER = os.getenv("ISSUER", "flask-api")
     AUDIENCE = os.getenv("AUDIENCE", "flask-api")
     REFRESH_COOKIE_NAME = os.getenv("REFRESH_COOKIE_NAME", "refresh_token")
-    REFRESH_COOKIE_DAYS = int(os.getenv("REFRESH_COOKIE_DAYS", "7"))
+    REFRESH_COOKIE_DAYS = int(os.getenv("REFRESH_COOKIE_DAYS", "30"))
+    
+    JWT_SECRET_KEY = SECRET_KEY  # wajib
+    JWT_ACCESS_TOKEN_EXPIRES = ACCESS_EXP_MIN * 60  # detik
+    JWT_REFRESH_TOKEN_EXPIRES = REFRESH_EXP_DAYS * 24 * 60 * 60  # detik
 
     # App security
     MAX_CONTENT_MB = int(os.getenv("MAX_CONTENT_MB", "1"))
@@ -60,6 +65,12 @@ class Config:
 
     # Server
     PORT = int(os.getenv("PORT", "5001"))
+    
+    BASE_URL_MASTER = os.environ.get("BASE_URL_MASTER")
+    
+    INTERNAL_API_KEY = os.getenv("INTERNAL_API_KEY")  # 32+ karakter random
+    EXTERNAL_API_KEY = os.getenv("EXTERNAL_API_KEY")  # 32+ karakter random
+    SIGNATURE_SECRET = os.getenv("SIGNATURE_SECRET") 
 
 
 class DevelopmentConfig(Config):

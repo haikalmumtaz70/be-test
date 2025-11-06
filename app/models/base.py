@@ -25,7 +25,6 @@ from sqlalchemy.orm import declarative_base
 
 Base = declarative_base()
 
-
 class TimestampMixin:
     """
     Mixin untuk menambahkan kolom `created_at` dan `updated_at`.

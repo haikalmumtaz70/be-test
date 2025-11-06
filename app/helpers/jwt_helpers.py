@@ -1,197 +1,190 @@
-"""
-Utilitas helper JWT untuk Flask.
-
-Fitur:
-- Membuat & decode access / refresh tokens
-- Menambahkan / menghapus cookie refresh-token
-- Semua pengaturan dibaca dari konfigurasi Flask
-
-Import:
-    from app.shared.helpers.jwt_helpers import JWTHelper
-"""
-
-from __future__ import annotations
-
-import uuid
-from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Optional, Tuple
-
 import jwt
-from flask import Response, current_app
+from datetime import datetime, timedelta
+from flask import current_app, request, g
+from functools import wraps
+from .response_helpers import BaseResponse
 
+# Create a simple class to manage JWT responses
+class JWTManager:
+    def __init__(self):
+        self._expired_callback = None
+        self._invalid_callback = None
+        self._unauthorized_callback = None
 
-class JWTHelper:
+    def expired_token_loader(self, callback):
+        self._expired_callback = callback
+        return callback
+
+    def invalid_token_loader(self, callback):
+        self._invalid_callback = callback
+        return callback
+
+    def unauthorized_loader(self, callback):
+        self._unauthorized_callback = callback
+        return callback
+
+    def init_app(self, app):
+        pass
+
+    def handle_expired_token(self):
+        if self._expired_callback:
+            return self._expired_callback(None, None)
+        return BaseResponse.error(message="Token has expired", code=401)
+
+    def handle_invalid_token(self, error_string):
+        if self._invalid_callback:
+            return self._invalid_callback(error_string)
+        return BaseResponse.error(message="Invalid token", code=401)
+
+    def handle_unauthorized(self):
+        if self._unauthorized_callback:
+            return self._unauthorized_callback("Missing token")
+        return BaseResponse.error(message="Missing authorization header", code=401)
+
+# Change from:
+# jwt = JWTManager()
+# To:
+jwt_manager = JWTManager()  # For handling JWT responses
+jwt_module = jwt  # For actual JWT operations
+
+def jwt_required():
     """
-    Static helper untuk operasi JWT dan cookie refresh-token.
+    Decorator untuk memvalidasi JWT token pada request.
+    Emulates flask_jwt_extended's @jwt_required decorator
     """
+    def decorator(f):
+        @wraps(f)
+        def decorated_function(*args, **kwargs):
+            auth_header = request.headers.get('Authorization')
+            if not auth_header:
+                return BaseResponse.error(message="Missing authorization header", code=401)
+            
+            try:
+                token_parts = auth_header.split()
+                if len(token_parts) != 2 or token_parts[0].lower() != 'bearer':
+                    return BaseResponse.error(message="Invalid authorization header format", code=401)
+                
+                ting_id = request.headers.get('X-Ting-ID')
+                print(ting_id)
+                if not ting_id:
+                    return BaseResponse.error(message="Ting ID missing", code=401)
 
-    # ---------- internal ----------
+                g.ting_id = ting_id
+                
+                token = token_parts[1]
+                payload = JWTTokenManager.verify_token(token)
+                
+                metadata = payload.get("metadata", {})
+                if not metadata:
+                    # json_logger.warning("Metadata tidak ditemukan dalam JWT")
+                    return BaseResponse.error(
+                        "User profile is incomplete. Please contact administrator.", 401
+                    )
+
+                # Ambil business_id pertama dari metadata
+                business_id = next(iter(metadata.keys()), None)
+                g.business_id = business_id
+                
+                # Store payload in request context to emulate flask_jwt_extended behavior
+                request.jwt_payload = payload
+                return f(*args, **kwargs)
+            
+            except jwt.ExpiredSignatureError:
+                return BaseResponse.error(message="Token has expired", code=401)
+            except jwt.InvalidTokenError:
+                return BaseResponse.error(message="Invalid token", code=401)
+            
+        return decorated_function
+    return decorator
+
+def get_jwt_identity():
+    """
+    Emulates flask_jwt_extended's get_jwt_identity()
+    """
+    return request.jwt_payload
+
+def get_jwt():
+    """
+    Emulates flask_jwt_extended's get_jwt()
+    """
+    return request.jwt_payload
+
+class JWTTokenManager:
     @staticmethod
-    def _get_config() -> Dict[str, Any]:
-        """Mengambil konfigurasi dari Flask current_app."""
-        return current_app.config
-
-    @staticmethod
-    def _build_payload(
-        *,
-        sub: str,
-        type_: str,
-        exp_delta: timedelta,
-        extra: Optional[Dict[str, Any]] = None,
-    ) -> Dict[str, Any]:
+    def create_access_token(identity: str, token_id: str, additional_claims: dict = None):
         """
-        Membangun payload JWT standar.
-
-        Args:
-            sub        : subject (user_id, string).
-            type_      : "access" atau "refresh".
-            exp_delta  : durasi token.
-            extra      : field tambahan opsional.
+        Membuat JWT access token dengan klaim tambahan.
         """
-        cfg = JWTHelper._get_config()
-        now = datetime.now(timezone.utc)
-        payload = {
-            "iss": cfg["ISSUER"],
-            "aud": cfg["AUDIENCE"],
-            "iat": now,
-            "nbf": now,
-            "exp": now + exp_delta,
-            "jti": str(uuid.uuid4()),
-            "sub": sub,
-            "type": type_,
+        default_claims = {
+            "sub": identity,
+            "type": "access",
+            "fullname": "Unknown User",
+            "metadata": [],
+            "token_id": token_id,
+            "exp": datetime.utcnow() + timedelta(seconds=current_app.config['JWT_ACCESS_TOKEN_EXPIRES']),
+            "iat": datetime.utcnow()
         }
-        if extra:
-            payload.update(extra)
-        return payload
-
-    # ---------- token creation ----------
-    @staticmethod
-    def create_access_token(
-        user_id: int,
-        extra: Optional[Dict[str, Any]] = None,
-    ) -> str:
-        """
-        Membuat access-token.
-
-        Args:
-            user_id : id user (int).
-            extra   : dict tambahan (opsional).
-
-        Returns:
-            JWT string.
-        """
-        cfg = JWTHelper._get_config()
-        payload = JWTHelper._build_payload(
-            sub=str(user_id),
-            type_="access",
-            exp_delta=timedelta(minutes=cfg["ACCESS_EXP_MIN"]),
-            extra=extra,
+        if additional_claims:
+            default_claims.update(additional_claims)  
+        
+        return jwt_module.encode(  # Changed from jwt.encode to jwt_module.encode
+            default_claims, 
+            current_app.config['JWT_SECRET_KEY'], 
+            algorithm='HS256'
         )
-        return jwt.encode(payload, cfg["SECRET_KEY"], algorithm=cfg["ALGORITHM"])
 
     @staticmethod
-    def create_refresh_token(
-        user_id: int,
-        extra: Optional[Dict[str, Any]] = None,
-    ) -> str:
+    def create_refresh_token(identity: str, token_id: str, additional_claims: dict = None):
         """
-        Membuat refresh-token.
-
-        Args:
-            user_id : id user (int).
-            extra   : dict tambahan (opsional).
-
-        Returns:
-            JWT string.
+        Membuat JWT refresh token dengan klaim tambahan.
         """
-        cfg = JWTHelper._get_config()
-        payload = JWTHelper._build_payload(
-            sub=str(user_id),
-            type_="refresh",
-            exp_delta=timedelta(days=cfg["REFRESH_EXP_DAYS"]),
-            extra=extra,
+        default_claims = {
+            "sub": identity,
+            "type": "refresh",
+            "fullname": "Unknown User",
+            "metadata": [],
+            "token_id": token_id,
+            "exp": datetime.utcnow() + timedelta(seconds=current_app.config['JWT_REFRESH_TOKEN_EXPIRES']),
+            "iat": datetime.utcnow()
+        }
+        if additional_claims:
+            default_claims.update(additional_claims)  
+        
+        return jwt_module.encode(  # Changed from jwt.encode to jwt_module.encode
+            default_claims, 
+            current_app.config['JWT_SECRET_KEY'], 
+            algorithm='HS256'
         )
-        return jwt.encode(payload, cfg["SECRET_KEY"], algorithm=cfg["ALGORITHM"])
 
-    # ---------- token decoding ----------
     @staticmethod
-    def decode_token(
-        token: str,
-        *,
-        verify_type: Optional[str] = None,
-    ) -> Dict[str, Any]:
+    def verify_token(token: str):
         """
-        Decode dan memvalidasi JWT.
-
-        Args:
-            token      : JWT string.
-            verify_type: "access" atau "refresh" untuk validasi tipe.
-
-        Returns:
-            Payload dict.
-
-        Raises:
-            ValueError untuk semua jenis kesalahan token.
+        Verifikasi dan decode token JWT.
         """
-        cfg = JWTHelper._get_config()
         try:
-            payload = jwt.decode(
-                token,
-                cfg["SECRET_KEY"],
-                algorithms=[cfg["ALGORITHM"]],
-                issuer=cfg["ISSUER"],
-                audience=cfg["AUDIENCE"],
+            return jwt_module.decode(  # Changed from jwt.decode to jwt_module.decode
+                token, 
+                current_app.config['JWT_SECRET_KEY'], 
+                algorithms=['HS256']
             )
-            if verify_type and payload.get("type") != verify_type:
-                raise jwt.InvalidTokenError("Token type mismatch")
-            return payload
-        except jwt.PyJWTError as e:
-            raise ValueError(str(e)) from e
+        except jwt.ExpiredSignatureError:
+            raise jwt.ExpiredSignatureError("Token has expired")
+        except jwt.InvalidTokenError as e:
+            if "Signature verification failed" in str(e):
+                raise jwt.InvalidTokenError("Invalid token signature")
+            raise jwt.InvalidTokenError("Invalid token")
 
-    # ---------- cookie helpers ----------
-    @staticmethod
-    def _cookie_attrs(for_delete: bool = False) -> Dict[str, Any]:
-        """Konfigurasi cookie refresh-token."""
-        cfg = JWTHelper._get_config()
-        attrs = {
-            "key": cfg["REFRESH_COOKIE_NAME"],
-            "httponly": True,
-            "secure": True,
-            "samesite": "Strict",
-            "path": "/api/v1",
-        }
-        if not for_delete:
-            attrs["max_age"] = cfg["REFRESH_COOKIE_DAYS"] * 24 * 60 * 60
-        return attrs
+# Update the decorators to use jwt_manager instead of jwt
+@jwt_manager.expired_token_loader
+def expired_token_callback(jwt_header, jwt_payload):
+    return BaseResponse.error(message="Token has expired", code=401)
 
-    @staticmethod
-    def attach_refresh_cookie(
-        resp: Tuple[Response, int],
-        refresh_token: str,
-    ) -> Tuple[Response, int]:
-        """
-        Menambahkan cookie refresh-token pada response.
+@jwt_manager.invalid_token_loader
+def invalid_token_callback(error_string):
+    if "Signature verification failed" in error_string:
+        return BaseResponse.error(message="Invalid token signature", code=401)
+    return BaseResponse.error(message="Invalid token", code=401)
 
-        Args:
-            resp          : (Response, status_code) dari Flask.
-            refresh_token : token string.
-
-        Returns:
-            Tuple yang sama dengan cookie ter-attach.
-        """
-        resp[0].set_cookie(value=refresh_token, **JWTHelper._cookie_attrs())
-        return resp
-
-    @staticmethod
-    def clear_refresh_cookie(resp: Tuple[Response, int]) -> Tuple[Response, int]:
-        """
-        Menghapus cookie refresh-token.
-
-        Args:
-            resp : (Response, status_code) dari Flask.
-
-        Returns:
-            Tuple yang sama dengan cookie ter-delete.
-        """
-        resp[0].delete_cookie(**JWTHelper._cookie_attrs(for_delete=True))
-        return resp
+@jwt_manager.unauthorized_loader
+def unauthorized_callback(error_string):
+    return BaseResponse.error(message="Missing or invalid authorization header", code=401)

@@ -17,7 +17,7 @@ logger = logging.getLogger("gunicorn_auto")
 
 # Add json_logger import
 try:
-    from app.shared.helpers.logger_helpers import json_logger
+    from app.helpers.logger_helpers import json_logger
 
     USE_JSON_LOGGER = True
 except ImportError:
